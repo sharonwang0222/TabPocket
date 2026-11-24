@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>吉他譜整合編輯器 - 帳號歌譜庫版</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    body { margin: 0; padding: 20px; background: #eef1f5; color: #1f2937; }
+    .container { max-width: 1240px; margin: 0 auto; background: #fff; padding: 20px 24px; border-radius: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.06); }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .hint { color: #6b7280; font-size: 13px; margin-bottom: 14px; }
+
+    /* 帳號登入列 */
+    .auth-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 16px;
+    }
+    .auth-inputs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .auth-inputs input { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; width: 150px; }
+    .auth-status { font-size: 13px; color: #334155; font-weight: 600; }
+    .auth-badge { background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 999px; font-size: 12px; margin-right: 6px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid #e5e7eb; }
+    .toolbar label { font-size: 13px; display: flex; align-items: center; gap: 4px; }
+    .toolbar input[type="text"], .toolbar select { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+    button { padding: 7px 12px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-size: 13px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary { background: #e5e7eb; color: #1f2937; }
+    button.secondary:hover { background: #d1d5db; }
+    button.success { background: #059669; }
+    button.success:hover { background: #047857; }
+    button.danger { background: #fee2e2; color: #991b1b; }
+    button.danger:hover { background: #fecaca; }
+    button.small { padding: 3px 7px; font-size: 11px; border-radius: 4px; }
+
+    .section-card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; background: #fafbfc; }
+    .section-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .section-title { font-size: 15px; font-weight: 700; color: #111827; margin: 0; }
+
+    /* 多圖上傳與排序區 */
+    .ref-images-list { display: flex; flex-direction: column; gap: 10px; }
+    .ref-empty { color: #9ca3af; font-size: 13px; padding: 8px 0; }
+    .ref-item {
+      display: flex; align-items: center; gap: 12px; background: #fff;
+      border: 1px solid #dbeafe; border-radius: 8px; padding: 8px 12px;
+    }
+    .ref-order-badge { font-weight: 700; font-size: 12px; color: #1d4ed8; background: #eff6ff; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+    .ref-thumb { width: 120px; height: 68px; object-fit: contain; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 4px; cursor: zoom-in; }
+    .ref-meta { flex: 1; min-width: 140px; }
+    .ref-name { font-size: 13px; font-weight: 600; color: #1f2937; word-break: break-all; }
+    .ref-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* 歌譜目錄區 */
+    .library-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .library-controls input, .library-controls select { padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+    .song-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .song-card {
+      background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .song-card:hover { border-color: #93c5fd; }
+    .song-card-title { font-weight: 700; font-size: 14px; color: #111827; }
+    .song-card-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .bopo-tag { display: inline-block; background: #f1f5f9; color: #334155; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+    .song-card-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+    /* 多小節橫向流動排版 */
+    .measures-flow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0; row-gap: 28px; padding-top: 4px; }
+    .measure-unit { display: flex; flex-direction: column; position: relative; }
+    .measure-top-bar { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #6b7280; padding: 0 4px 2px; gap: 4px; }
+    .measure-mini-btns { display: none; gap: 2px; }
+    .measure-unit:hover .measure-mini-btns { display: flex; }
+    .measure-mini-btns button { padding: 1px 5px; font-size: 10px; border-radius: 4px; }
+
+    .chord-block {
+      min-height: 58px; display: flex; flex-direction: column; justify-content: flex-end;
+      align-items: flex-start; padding: 0 0 3px 6px; cursor: pointer; border-radius: 4px;
+    }
+    .chord-block:hover { background: rgba(37, 99, 235, 0.06); }
+    .chord-name { font-weight: 700; font-size: 13px; color: #111827; line-height: 1.2; margin-bottom: 2px; }
+    .chord-placeholder { color: #9ca3af; font-weight: 400; font-size: 12px; }
+    .chord-canvas { display: block; }
+
+    .tab-staff {
+      position: relative; display: flex; height: 78px;
+      border-left: 2px solid #374151; border-right: 2px solid #111827;
+      background: #fafafa; padding: 0 6px;
+    }
+    .measure-unit:not(:first-child) .tab-staff { border-left: 1px solid #6b7280; }
+    .staff-lines { position: absolute; inset: 7px 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+    .staff-line { height: 1px; background: #9ca3af; width: 100%; }
+
+    .beat-col {
+      position: relative; z-index: 2; width: 28px; height: 100%;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 0; cursor: pointer;
+    }
+    .beat-col:hover { background: rgba(37, 99, 235, 0.08); }
+    .fret-slot {
+      height: 13px; display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; line-height: 1; font-family: "Consolas", "Courier New", monospace;
+    }
+    .fret-num { background: #fafafa; padding: 0 2px; border-radius: 2px; color: #111827; }
+    .fret-blank { color: transparent; }
+    .beat-col:hover .fret-blank { color: rgba(37, 99, 235, 0.35); }
+
+    .lyric-row { height: 22px; display: flex; padding: 2px 6px 0; }
+    .lyric-slot {
+      width: 28px; text-align: center; font-size: 12px; color: #374151;
+      cursor: pointer; border-radius: 3px; white-space: nowrap; overflow: hidden;
+    }
+    .lyric-slot:hover { background: #eff6ff; color: #2563eb; }
+    .lyric-empty { color: #d1d5db; }
+
+    /* 彈窗與圖片放大檢視 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+      display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal { background: #fff; padding: 18px 20px; border-radius: 10px; width: 360px; max-width: 100%; box-shadow: 0 12px 30px rgba(0,0,0,0.22); }
+    .modal h3 { margin: 0 0 10px; font-size: 15px; }
+    .modal label { display: block; font-size: 12px; color: #4b5563; margin-bottom: 4px; }
+    .modal input { width: 100%; padding: 6px 8px; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 10px; }
+    .string-grid-edit { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 10px; margin-bottom: 12px; }
+    .string-grid-edit .s-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+    .string-grid-edit input { margin-bottom: 0; padding: 4px 6px; width: 64px; font-family: monospace; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    .img-preview-box { background: #fff; padding: 14px; border-radius: 10px; max-width: 92vw; max-height: 88vh; text-align: center; }
+    .img-preview-box img { max-width: 86vw; max-height: 76vh; object-fit: contain; display: block; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>吉他譜整合編輯器（帳號管理＋個人歌譜庫）</h1>
+    <div class="hint">
+      先在上方註冊或登入帳號，即可將編輯好的吉他譜存入個人資料庫，並依<strong>注音順序</strong>管理自己的歌譜目錄。
+    </div>
+
+    <!-- 0. 帳號登入／註冊列 -->
+    <div class="auth-bar">
+      <div id="loggedOutBox" class="auth-inputs">
+        <input id="authUsername" type="text" placeholder="帳號（至少 2 字）" />
+        <input id="authPassword" type="password" placeholder="密碼（至少 4 字）" />
+        <button id="loginBtn">登入</button>
+        <button id="registerBtn" class="secondary">註冊新帳號</button>
+      </div>
+      <div id="loggedInBox" class="auth-inputs" style="display:none;">
+        <span class="auth-status"><span class="auth-badge">已登入</span><span id="currentUsernameText"></span></span>
+        <button id="logoutBtn" class="secondary small">登出</button>
+      </div>
+      <div id="authMsg" style="font-size:12px; color:#6b7280;">未登入（請先登入以存取雲端個人歌譜庫）</div>
+    </div>
+
+    <!-- 1. 多圖上傳與排序對照區 -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">參考譜圖（支援多圖上傳與上下排序）</h2>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input id="multiImgInput" type="file" accept="image/*" multiple />
+          <button id="clearRefImgsBtn" class="secondary small">清空圖片</button>
+        </div>
+      </div>
+      <div id="refImagesList" class="ref-images-list">
+        <div class="ref-empty">尚未上傳參考圖片（若一首歌跨多張圖，可一次選多張並用「上移／下移」調整順序）。</div>
+      </div>
+    </div>
+
+    <!-- 2. 歌譜編輯工具列 -->
+    <div class="toolbar">
+      <label>歌名：<input id="songTitle" type="text" value="Am 分解示範" /></label>
+      <label>注音首字：
+        <select id="bopoSelect"></select>
+      </label>
+      <button id="saveSongBtn">儲存到我的歌譜庫</button>
+      <button id="newSongBtn" class="secondary">開新空白譜</button>
+      <button id="addMeasureBtn">+ 新增小節</button>
+      <button id="loadAmDemoBtn" class="secondary">載入參考圖範例</button>
+      <button id="exportPngBtn" class="success">匯出圖片（PNG）</button>
+    </div>
+
+    <!-- 3. 譜面編輯區 -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">譜面編輯區（點擊和弦、六線譜品數或歌詞可修改；留空即留白）</h2>
+      </div>
+      <div id="measuresFlow" class="measures-flow"></div>
+    </div>
+
+    <!-- 4. 我的歌譜清單（後端資料庫，支援注音排序） -->
+    <div class="section-card">
+      <div class="section-header">
+        <h2 class="section-title">我的歌譜清單（專屬帳號資料庫）</h2>
+        <div class="library-controls">
+          <input id="searchInput" type="text" placeholder="搜尋歌名..." />
+          <select id="sortSelect">
+            <option value="bopomofo">依注音順序（ㄅ → ㄥ → 英數/其他）</option>
+            <option value="updated_desc">依最近更新時間</option>
+          </select>
+          <button id="refreshSongsBtn" class="secondary small">重新整理</button>
+        </div>
+      </div>
+      <div id="songList" class="song-list">
+        <div class="ref-empty">請先登入帳號，即可檢視與管理自己的歌譜清單。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 編輯彈窗 -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <!-- 圖片放大彈窗 -->
+  <div id="imgPreviewModal" class="modal-backdrop" onclick="closeImgPreview()">
+    <div class="img-preview-box" onclick="event.stopPropagation()">
+      <img id="previewImgEl" src="" alt="預覽譜圖" />
+      <button class="secondary" onclick="closeImgPreview()">關閉預覽</button>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "guitar_tab_auth_token";
+    const USER_KEY = "guitar_tab_auth_username";
+
+    const BOPO_ORDER = ["ㄅ","ㄆ","ㄇ","ㄈ","ㄉ","ㄊ","ㄋ","ㄌ","ㄍ","ㄎ","ㄏ","ㄐ","ㄑ","ㄒ","ㄓ","ㄔ","ㄕ","ㄖ","ㄗ","ㄘ","ㄙ","ㄧ","ㄨ","ㄩ","ㄚ","ㄛ","ㄜ","ㄝ","ㄞ","ㄟ","ㄠ","ㄡ","ㄢ","ㄣ","ㄤ","ㄥ","ㄦ","英數","其他"];
+
+    const CHAR_BOPO_MAP = {
+      "八":"ㄅ","把":"ㄅ","百":"ㄅ","白":"ㄅ","半":"ㄅ","幫":"ㄅ","寶":"ㄅ","抱":"ㄅ","北":"ㄅ","背":"ㄅ","本":"ㄅ","比":"ㄅ","邊":"ㄅ","變":"ㄅ","別":"ㄅ","冰":"ㄅ","不":"ㄅ",
+      "怕":"ㄆ","拍":"ㄆ","牌":"ㄆ","旁":"ㄆ","跑":"ㄆ","泡":"ㄆ","配":"ㄆ","朋":"ㄆ","片":"ㄆ","漂":"ㄆ","票":"ㄆ","平":"ㄆ","破":"ㄆ",
+      "媽":"ㄇ","麻":"ㄇ","馬":"ㄇ","買":"ㄇ","滿":"ㄇ","慢":"ㄇ","毛":"ㄇ","沒":"ㄇ","每":"ㄇ","美":"ㄇ","妹":"ㄇ","門":"ㄇ","夢":"ㄇ","迷":"ㄇ","面":"ㄇ","明":"ㄇ","命":"ㄇ",
+      "發":"ㄈ","法":"ㄈ","反":"ㄈ","飯":"ㄈ","方":"ㄈ","放":"ㄈ","飛":"ㄈ","非":"ㄈ","分":"ㄈ","風":"ㄈ","鳳":"ㄈ","佛":"ㄈ",
+      "大":"ㄉ","代":"ㄉ","帶":"ㄉ","單":"ㄉ","但":"ㄉ","當":"ㄉ","刀":"ㄉ","倒":"ㄉ","道":"ㄉ","得":"ㄉ","燈":"ㄉ","等":"ㄉ","低":"ㄉ","地":"ㄉ","點":"ㄉ","掉":"ㄉ","定":"ㄉ","東":"ㄉ","冬":"ㄉ","懂":"ㄉ","都":"ㄉ","獨":"ㄉ","對":"ㄉ","多":"ㄉ",
+      "他":"ㄊ","她":"ㄊ","它":"ㄊ","台":"ㄊ","太":"ㄊ","談":"ㄊ","湯":"ㄊ","糖":"ㄊ","逃":"ㄊ","天":"ㄊ","甜":"ㄊ","跳":"ㄊ","聽":"ㄊ","停":"ㄊ","通":"ㄊ","同":"ㄊ","頭":"ㄊ","圖":"ㄊ","退":"ㄊ",
+      "那":"ㄋ","哪":"ㄋ","男":"ㄋ","南":"ㄋ","難":"ㄋ","鬧":"ㄋ","內":"ㄋ","能":"ㄋ","你":"ㄋ","年":"ㄋ","念":"ㄋ","娘":"ㄋ","鳥":"ㄋ","您":"ㄋ","牛":"ㄋ","暖":"ㄋ",
+      "拉":"ㄌ","來":"ㄌ","藍":"ㄌ","蘭":"ㄌ","懶":"ㄌ","浪":"ㄌ","老":"ㄌ","樂":"ㄌ","雷":"ㄌ","累":"ㄌ","冷":"ㄌ","離":"ㄌ","力":"ㄌ","裡":"ㄌ","連":"ㄌ","戀":"ㄌ","亮":"ㄌ","聊":"ㄌ","了":"ㄌ","林":"ㄌ","靈":"ㄌ","流":"ㄌ","留":"ㄌ","龍":"ㄌ","路":"ㄌ","綠":"ㄌ","亂":"ㄌ",
+      "該":"ㄍ","敢":"ㄍ","感":"ㄍ","剛":"ㄍ","高":"ㄍ","告":"ㄍ","歌":"ㄍ","跟":"ㄍ","更":"ㄍ","公":"ㄍ","共":"ㄍ","狗":"ㄍ","孤":"ㄍ","姑":"ㄍ","古":"ㄍ","故":"ㄍ","關":"ㄍ","光":"ㄍ","廣":"ㄍ","鬼":"ㄍ","貴":"ㄍ","過":"ㄍ",
+      "開":"ㄎ","看":"ㄎ","康":"ㄎ","靠":"ㄎ","可":"ㄎ","刻":"ㄎ","客":"ㄎ","肯":"ㄎ","空":"ㄎ","口":"ㄎ","苦":"ㄎ","快":"ㄎ","塊":"ㄎ",
+      "哈":"ㄏ","海":"ㄏ","還":"ㄏ","喊":"ㄏ","好":"ㄏ","號":"ㄏ","喝":"ㄏ","河":"ㄏ","和":"ㄏ","黑":"ㄏ","很":"ㄏ","恨":"ㄏ","紅":"ㄏ","後":"ㄏ","湖":"ㄏ","花":"ㄏ","滑":"ㄏ","畫":"ㄏ","話":"ㄏ","懷":"ㄏ","歡":"ㄏ","黃":"ㄏ","回":"ㄏ","會":"ㄏ","火":"ㄏ",
+      "家":"ㄐ","假":"ㄐ","尖":"ㄐ","間":"ㄐ","江":"ㄐ","交":"ㄐ","驕":"ㄐ","腳":"ㄐ","叫":"ㄐ","接":"ㄐ","街":"ㄐ","節":"ㄐ","結":"ㄐ","解":"ㄐ","今":"ㄐ","金":"ㄐ","緊":"ㄐ","進":"ㄐ","近":"ㄐ","京":"ㄐ","經":"ㄐ","精":"ㄐ","九":"ㄐ","久":"ㄐ","酒":"ㄐ","舊":"ㄐ","就":"ㄐ","居":"ㄐ","舉":"ㄐ","句":"ㄐ","絕":"ㄐ","軍":"ㄐ",
+      "七":"ㄑ","起":"ㄑ","氣":"ㄑ","千":"ㄑ","前":"ㄑ","淺":"ㄑ","牽":"ㄑ","欠":"ㄑ","強":"ㄑ","橋":"ㄑ","切":"ㄑ","親":"ㄑ","青":"ㄑ","輕":"ㄑ","情":"ㄑ","晴":"ㄑ","秋":"ㄑ","求":"ㄑ","球":"ㄑ","去":"ㄑ","全":"ㄑ","缺":"ㄑ",
+      "西":"ㄒ","希":"ㄒ","惜":"ㄒ","喜":"ㄒ","戲":"ㄒ","下":"ㄒ","夏":"ㄒ","先":"ㄒ","鮮":"ㄒ","想":"ㄒ","向":"ㄒ","像":"ㄒ","消":"ㄒ","小":"ㄒ","笑":"ㄒ","寫":"ㄒ","心":"ㄒ","新":"ㄒ","星":"ㄒ","行":"ㄒ","醒":"ㄒ","姓":"ㄒ","修":"ㄒ","休":"ㄒ","需":"ㄒ","許":"ㄒ","雪":"ㄒ","尋":"ㄒ",
+      "知":"ㄓ","只":"ㄓ","支":"ㄓ","直":"ㄓ","止":"ㄓ","指":"ㄓ","至":"ㄓ","志":"ㄓ","中":"ㄓ","終":"ㄓ","鐘":"ㄓ","種":"ㄓ","重":"ㄓ","周":"ㄓ","豬":"ㄓ","主":"ㄓ","住":"ㄓ","祝":"ㄓ","追":"ㄓ","準":"ㄓ","桌":"ㄓ","著":"ㄓ","自":"ㄓ","字":"ㄓ","總":"ㄓ","走":"ㄓ",
+      "昌":"ㄔ","長":"ㄔ","常":"ㄔ","唱":"ㄔ","超":"ㄔ","朝":"ㄔ","車":"ㄔ","塵":"ㄔ","成":"ㄔ","城":"ㄔ","吃":"ㄔ","尺":"ㄔ","充":"ㄔ","出":"ㄔ","初":"ㄔ","春":"ㄔ","純":"ㄔ",
+      "十":"ㄕ","石":"ㄕ","時":"ㄕ","什":"ㄕ","失":"ㄕ","詩":"ㄕ","始":"ㄕ","世":"ㄕ","是":"ㄕ","室":"ㄕ","手":"ㄕ","守":"ㄕ","首":"ㄕ","受":"ㄕ","書":"ㄕ","舒":"ㄕ","樹":"ㄕ","雙":"ㄕ","誰":"ㄕ","水":"ㄕ","睡":"ㄕ","順":"ㄕ","說":"ㄕ","思":"ㄕ","死":"ㄕ","四":"ㄕ","送":"ㄕ","松":"ㄕ","所":"ㄕ",
+      "日":"ㄖ","入":"ㄖ","如":"ㄖ","若":"ㄖ","熱":"ㄖ","人":"ㄖ","認":"ㄖ","容":"ㄖ","柔":"ㄖ","肉":"ㄖ",
+      "在":"ㄗ","再":"ㄗ","早":"ㄗ","怎":"ㄗ","租":"ㄗ","足":"ㄗ","最":"ㄗ","醉":"ㄗ","尊":"ㄗ","昨":"ㄗ","左":"ㄗ","作":"ㄗ","坐":"ㄗ","做":"ㄗ",
+      "猜":"ㄘ","才":"ㄘ","菜":"ㄘ","殘":"ㄘ","草":"ㄘ","側":"ㄘ","曾":"ㄘ","茶":"ㄘ","差":"ㄘ","拆":"ㄘ","此":"ㄘ","次":"ㄘ","從":"ㄘ","湊":"ㄘ","粗":"ㄘ","吹":"ㄘ","詞":"ㄘ","辭":"ㄘ","錯":"ㄘ",
+      "三":"ㄙ","散":"ㄙ","色":"ㄙ","森":"ㄙ","殺":"ㄙ","山":"ㄙ","傷":"ㄙ","少":"ㄙ","深":"ㄙ","生":"ㄙ","聲":"ㄙ","碎":"ㄙ","歲":"ㄙ",
+      "一":"ㄧ","衣":"ㄧ","依":"ㄧ","以":"ㄧ","已":"ㄧ","意":"ㄧ","憶":"ㄧ","因":"ㄧ","陰":"ㄧ","銀":"ㄧ","印":"ㄧ","英":"ㄧ","櫻":"ㄧ","影":"ㄧ","硬":"ㄧ","擁":"ㄧ","勇":"ㄧ","用":"ㄧ","優":"ㄧ","憂":"ㄧ","由":"ㄧ","油":"ㄧ","遊":"ㄧ","友":"ㄧ","有":"ㄧ","又":"ㄧ",
+      "五":"ㄨ","午":"ㄨ","舞":"ㄨ","物":"ㄨ","霧":"ㄨ","我":"ㄨ","無":"ㄨ","屋":"ㄨ","烏":"ㄨ","忘":"ㄨ","望":"ㄨ","往":"ㄨ","微":"ㄨ","為":"ㄨ","維":"ㄨ","尾":"ㄨ","未":"ㄨ","位":"ㄨ","溫":"ㄨ","文":"ㄨ","問":"ㄨ","握":"ㄨ",
+      "魚":"ㄩ","雨":"ㄩ","語":"ㄩ","玉":"ㄩ","遇":"ㄩ","遠":"ㄩ","願":"ㄩ","月":"ㄩ","越":"ㄩ","雲":"ㄩ","運":"ㄩ",
+      "啊":"ㄚ","阿":"ㄚ","愛":"ㄚ","安":"ㄚ","暗":"ㄚ","昂":"ㄚ",
+      "哦":"ㄛ","歐":"ㄛ",
+      "鵝":"ㄜ","惡":"ㄜ","恩":"ㄜ",
+      "哎":"ㄞ","哀":"ㄞ",
+      "凹":"ㄠ","熬":"ㄠ","傲":"ㄠ",
+      "偶":"ㄡ",
+      "兒":"ㄦ","耳":"ㄦ","二":"ㄦ"
+    };
+
+    const CHORD_DIAGRAMS = {
+      "Am":  ["x", "0", "2", "2", "1", "0"],
+      "C":   ["x", "3", "2", "0", "1", "0"],
+      "G":   ["3", "2", "0", "0", "0", "3"],
+      "F":   ["1", "3", "3", "2", "1", "1"],
+      "Em":  ["0", "2", "2", "0", "0", "0"],
+      "Dm":  ["x", "x", "0", "2", "3", "1"],
+      "G/B": ["x", "2", "0", "0", "0", "3"]
+    };
+
+    let authToken = localStorage.getItem(TOKEN_KEY) || "";
+    let authUsername = localStorage.getItem(USER_KEY) || "";
+    let currentSongId = null;
+    let measures = makeAmDemoMeasures();
+    let refImages = [];
+
+    const flowEl = document.getElementById("measuresFlow");
+    const modalEl = document.getElementById("editModal");
+    const modalContentEl = document.getElementById("modalContent");
+    const refListEl = document.getElementById("refImagesList");
+    const songTitleEl = document.getElementById("songTitle");
+    const bopoSelectEl = document.getElementById("bopoSelect");
+
+    // --- 呼叫後端 API 工具 ---
+    async function apiFetch(url, options = {}) {
+      const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+      if (authToken) {
+        headers["Authorization"] = `Bearer ${authToken}`;
+      }
+      const res = await fetch(url, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 && authToken) {
+          setAuthState("", "");
+        }
+        throw new Error(data.detail || `請求失敗 (${res.status})`);
+      }
+      return data;
+    }
+
+    function setAuthState(token, username) {
+      authToken = token;
+      authUsername = username;
+      if (token) {
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(USER_KEY, username);
+        document.getElementById("loggedOutBox").style.display = "none";
+        document.getElementById("loggedInBox").style.display = "flex";
+        document.getElementById("currentUsernameText").textContent = username;
+        document.getElementById("authMsg").textContent = "已連線個人歌譜庫";
+        fetchSongList();
+      } else {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        currentSongId = null;
+        document.getElementById("loggedOutBox").style.display = "flex";
+        document.getElementById("loggedInBox").style.display = "none";
+        document.getElementById("authMsg").textContent = "未登入（請先登入以存取雲端個人歌譜庫）";
+        document.getElementById("songList").innerHTML = `<div class="ref-empty">請先登入帳號，即可檢視與管理自己的歌譜清單。</div>`;
+      }
+    }
+
+    // 註冊
+    document.getElementById("registerBtn").onclick = async () => {
+      const username = document.getElementById("authUsername").value.trim();
+      const password = document.getElementById("authPassword").value;
+      if (!username || !password) return alert("請輸入帳號與密碼");
+      try {
+        await apiFetch("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ username, password })
+        });
+        alert(`帳號「${username}」註冊成功！正在自動登入...`);
+        document.getElementById("loginBtn").click();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    // 登入
+    document.getElementById("loginBtn").onclick = async () => {
+      const username = document.getElementById("authUsername").value.trim();
+      const password = document.getElementById("authPassword").value;
+      if (!username || !password) return alert("請輸入帳號與密碼");
+      try {
+        const res = await apiFetch("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ username, password })
+        });
+        document.getElementById("authPassword").value = "";
+        setAuthState(res.access_token, res.user.username);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    // 登出
+    document.getElementById("logoutBtn").onclick = async () => {
+      try {
+        await apiFetch("/api/auth/logout", { method: "POST" });
+      } catch {}
+      setAuthState("", "");
+    };
+
+    function guessBopomofo(title) {
+      const trimmed = (title || "").trim();
+      if (!trimmed) return "其他";
+      const first = trimmed[0];
+      if (CHAR_BOPO_MAP[first]) return CHAR_BOPO_MAP[first];
+      if (/[A-Za-z0-9]/.test(first)) return "英數";
+      return "其他";
+    }
+
+    function initBopoSelect() {
+      bopoSelectEl.innerHTML = BOPO_ORDER.map((k) => `<option value="${k}">${k}</option>`).join("");
+      bopoSelectEl.value = guessBopomofo(songTitleEl.value);
+    }
+
+    function drawChordBox(ctx, x, y, frets, opts = {}) {
+      if (!Array.isArray(frets) || frets.length !== 6) return;
+      const cols = 5, rows = 4;
+      const colW = opts.colW || 6.5, rowH = opts.rowH || 6.5;
+      const boxW = cols * colW, boxH = rows * rowH;
+
+      ctx.save();
+      ctx.font = "8.5px monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#374151";
+      for (let i = 0; i < 6; i++) {
+        const sx = x + i * colW;
+        const val = String(frets[i] ?? "").trim().toLowerCase();
+        if (val === "x" || val === "o" || val === "0") {
+          ctx.fillText(val === "0" ? "o" : val, sx, y - 2);
+        }
+      }
+
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + boxW, y);
+      ctx.stroke();
+
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = "#4b5563";
+      for (let r = 1; r <= rows; r++) {
+        const ry = y + r * rowH;
+        ctx.beginPath();
+        ctx.moveTo(x, ry);
+        ctx.lineTo(x + boxW, ry);
+        ctx.stroke();
+      }
+      for (let c = 0; c <= cols; c++) {
+        const cx = x + c * colW;
+        ctx.beginPath();
+        ctx.moveTo(cx, y);
+        ctx.lineTo(cx, y + boxH);
+        ctx.stroke();
+      }
+
+      for (let i = 0; i < 6; i++) {
+        const num = parseInt(frets[i], 10);
+        if (!Number.isNaN(num) && num >= 1 && num <= rows) {
+          const sx = x + i * colW;
+          const sy = y + (num - 0.5) * rowH;
+          ctx.fillStyle = "#111827";
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.min(colW, rowH) * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function makeAmDemoMeasures() {
+      return [
+        {
+          chord: "Am",
+          chordFrets: ["x", "0", "2", "2", "1", "0"],
+          beats: [
+            { strings: { 1: "5", 2: "5", 3: "5", 4: "7", 5: "0", 6: null }, lyric: "0" },
+            { strings: { 1: null, 2: null, 3: null, 4: "7", 5: "0", 6: null }, lyric: "" },
+            { strings: { 1: null, 2: null, 3: null, 4: "7", 5: "0", 6: null }, lyric: "0" },
+            { strings: { 1: "7", 2: "5", 3: null, 4: null, 5: null, 6: null }, lyric: "" },
+            { strings: { 1: null, 2: null, 3: null, 4: "7", 5: "0", 6: null }, lyric: "0" },
+            { strings: { 1: null, 2: null, 3: null, 4: "7", 5: "0", 6: null }, lyric: "" },
+            { strings: { 1: "5", 2: "5", 3: null, 4: null, 5: null, 6: null }, lyric: "0" },
+            { strings: { 1: null, 2: null, 3: null, 4: "7", 5: "0", 6: null }, lyric: "" }
+          ]
+        },
+        {
+          chord: "",
+          chordFrets: null,
+          beats: [
+            { strings: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, lyric: "" },
+            { strings: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, lyric: "" },
+            { strings: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, lyric: "" },
+            { strings: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, lyric: "" }
+          ]
+        }
+      ];
+    }
+
+    function emptyBeat() {
+      return { strings: { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null }, lyric: "" };
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    // --- 多圖上傳與排序 ---
+    document.getElementById("multiImgInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        const dataUrl = await readFileAsDataUrl(file);
+        refImages.push({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          name: file.name,
+          dataUrl
+        });
+      }
+      e.target.value = "";
+      renderRefImages();
+    });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderRefImages() {
+      if (!refImages.length) {
+        refListEl.innerHTML = `<div class="ref-empty">尚未上傳參考圖片（若一首歌跨多張圖，可一次選多張並用「上移／下移」調整順序）。</div>`;
+        return;
+      }
+      refListEl.innerHTML = "";
+      refImages.forEach((img, idx) => {
+        const row = document.createElement("div");
+        row.className = "ref-item";
+        row.innerHTML = `
+          <span class="ref-order-badge">第 ${idx + 1} 張</span>
+          <img class="ref-thumb" src="${img.dataUrl}" alt="${escapeHtml(img.name)}" onclick="openImgPreview('${img.dataUrl}')" title="點擊放大檢視" />
+          <div class="ref-meta">
+            <div class="ref-name">${escapeHtml(img.name)}</div>
+          </div>
+          <div class="ref-actions">
+            <button class="secondary small" onclick="moveRefImg(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>上移</button>
+            <button class="secondary small" onclick="moveRefImg(${idx}, 1)" ${idx === refImages.length - 1 ? "disabled" : ""}>下移</button>
+            <button class="danger small" onclick="removeRefImg(${idx})">移除</button>
+          </div>
+        `;
+        refListEl.appendChild(row);
+      });
+    }
+
+    window.moveRefImg = (idx, delta) => {
+      const target = idx + delta;
+      if (target < 0 || target >= refImages.length) return;
+      [refImages[idx], refImages[target]] = [refImages[target], refImages[idx]];
+      renderRefImages();
+    };
+
+    window.removeRefImg = (idx) => {
+      refImages.splice(idx, 1);
+      renderRefImages();
+    };
+
+    document.getElementById("clearRefImgsBtn").onclick = () => {
+      refImages = [];
+      renderRefImages();
+    };
+
+    window.openImgPreview = (src) => {
+      document.getElementById("previewImgEl").src = src;
+      document.getElementById("imgPreviewModal").classList.add("active");
+    };
+
+    window.closeImgPreview = () => {
+      document.getElementById("imgPreviewModal").classList.remove("active");
+    };
+
+    // --- 譜面渲染與編輯 ---
+    function render() {
+      flowEl.innerHTML = "";
+      measures.forEach((m, mIdx) => {
+        const unit = document.createElement("div");
+        unit.className = "measure-unit";
+
+        const topBar = document.createElement("div");
+        topBar.className = "measure-top-bar";
+        topBar.innerHTML = `
+          <span>#${mIdx + 1}</span>
+          <div class="measure-mini-btns">
+            <button class="secondary" onclick="addBeat(${mIdx})">+拍</button>
+            <button class="secondary" onclick="delBeat(${mIdx})">-拍</button>
+            <button class="danger" onclick="delMeasure(${mIdx})">刪</button>
+          </div>
+        `;
+        unit.appendChild(topBar);
+
+        const chordBlock = document.createElement("div");
+        chordBlock.className = "chord-block";
+        chordBlock.onclick = () => openChordModal(mIdx);
+
+        if (m.chord) {
+          const nameEl = document.createElement("div");
+          nameEl.className = "chord-name";
+          nameEl.textContent = m.chord;
+          chordBlock.appendChild(nameEl);
+        } else {
+          const ph = document.createElement("div");
+          ph.className = "chord-placeholder";
+          ph.textContent = "+和弦";
+          chordBlock.appendChild(ph);
+        }
+
+        if (Array.isArray(m.chordFrets) && m.chordFrets.length === 6) {
+          const cnv = document.createElement("canvas");
+          cnv.className = "chord-canvas";
+          cnv.width = 46;
+          cnv.height = 38;
+          drawChordBox(cnv.getContext("2d"), 6, 10, m.chordFrets, { colW: 6.5, rowH: 6.2 });
+          chordBlock.appendChild(cnv);
+        }
+        unit.appendChild(chordBlock);
+
+        const staff = document.createElement("div");
+        staff.className = "tab-staff";
+        const lines = document.createElement("div");
+        lines.className = "staff-lines";
+        for (let i = 0; i < 6; i++) {
+          const ln = document.createElement("div");
+          ln.className = "staff-line";
+          lines.appendChild(ln);
+        }
+        staff.appendChild(lines);
+
+        m.beats.forEach((b, bIdx) => {
+          const col = document.createElement("div");
+          col.className = "beat-col";
+          for (let s = 1; s <= 6; s++) {
+            const val = b.strings[s];
+            const hasVal = val !== null && val !== undefined && String(val).trim() !== "";
+            const slot = document.createElement("div");
+            slot.className = "fret-slot";
+            slot.innerHTML = hasVal
+              ? `<span class="fret-num">${escapeHtml(String(val))}</span>`
+              : `<span class="fret-blank">·</span>`;
+            col.appendChild(slot);
+          }
+          col.onclick = () => openBeatModal(mIdx, bIdx);
+          staff.appendChild(col);
+        });
+        unit.appendChild(staff);
+
+        const lyricRow = document.createElement("div");
+        lyricRow.className = "lyric-row";
+        m.beats.forEach((b, bIdx) => {
+          const lSlot = document.createElement("div");
+          lSlot.className = `lyric-slot ${b.lyric ? "" : "lyric-empty"}`;
+          lSlot.textContent = b.lyric ? b.lyric : "·";
+          lSlot.onclick = () => openLyricModal(mIdx, bIdx);
+          lyricRow.appendChild(lSlot);
+        });
+        unit.appendChild(lyricRow);
+
+        flowEl.appendChild(unit);
+      });
+    }
+
+    function parseFretsInput(raw) {
+      if (!raw || !raw.trim()) return null;
+      const parts = raw.split(",").map((s) => s.trim());
+      if (parts.length !== 6) return null;
+      return parts.map((p) => (p === "" ? null : p));
+    }
+
+    function openChordModal(mIdx) {
+      const m = measures[mIdx];
+      const fretsText = Array.isArray(m.chordFrets) ? m.chordFrets.map((v) => v ?? "").join(",") : "";
+      modalContentEl.innerHTML = `
+        <h3>第 ${mIdx + 1} 小節 - 和弦與指法圖</h3>
+        <label>和弦名稱（輸入 Am / C / G / F / Em / Dm / G/B 會自動帶出指法）</label>
+        <input id="chordNameInput" type="text" value="${escapeHtml(m.chord || "")}" placeholder="例如：Am、C、G（留空可清除）" />
+        <label>6 弦指法（6E,5A,4D,3G,2B,1e，以逗號分隔；留空則留白）</label>
+        <input id="chordFretsInput" type="text" value="${escapeHtml(fretsText)}" placeholder="例如：x,0,2,2,1,0" />
+        <div class="modal-footer">
+          <button class="secondary" onclick="clearChord(${mIdx})">全部留白</button>
+          <button class="secondary" onclick="closeModal()">取消</button>
+          <button onclick="saveChord(${mIdx})">儲存</button>
+        </div>
+      `;
+      modalEl.classList.add("active");
+      const nameInp = document.getElementById("chordNameInput");
+      const fretsInp = document.getElementById("chordFretsInput");
+      nameInp.focus();
+      nameInp.addEventListener("input", () => {
+        const key = nameInp.value.trim();
+        if (CHORD_DIAGRAMS[key]) fretsInp.value = CHORD_DIAGRAMS[key].join(",");
+      });
+      modalContentEl.onkeydown = (e) => {
+        if (e.key === "Enter") saveChord(mIdx);
+        if (e.key === "Escape") closeModal();
+      };
+    }
+
+    window.saveChord = (mIdx) => {
+      const nameVal = document.getElementById("chordNameInput").value.trim();
+      const fretsRaw = document.getElementById("chordFretsInput").value.trim();
+      measures[mIdx].chord = nameVal;
+      measures[mIdx].chordFrets = fretsRaw ? parseFretsInput(fretsRaw) : null;
+      closeModal();
+      render();
+    };
+
+    window.clearChord = (mIdx) => {
+      measures[mIdx].chord = "";
+      measures[mIdx].chordFrets = null;
+      closeModal();
+      render();
+    };
+
+    function openBeatModal(mIdx, bIdx) {
+      const beat = measures[mIdx].beats[bIdx];
+      const names = ["1弦(高音e)", "2弦(B)", "3弦(G)", "4弦(D)", "5弦(A)", "6弦(低音E)"];
+      let inputsHtml = "";
+      for (let s = 1; s <= 6; s++) {
+        const v = beat.strings[s] ?? "";
+        inputsHtml += `
+          <div class="s-item">
+            <span>${names[s - 1]}</span>
+            <input id="strInp_${s}" type="text" value="${escapeHtml(String(v))}" placeholder="留白" />
+          </div>
+        `;
+      }
+      modalContentEl.innerHTML = `
+        <h3>第 ${mIdx + 1} 小節・第 ${bIdx + 1} 拍 - 弦品數</h3>
+        <div class="string-grid-edit">${inputsHtml}</div>
+        <div class="modal-footer">
+          <button class="secondary" onclick="clearBeat(${mIdx}, ${bIdx})">全部留白</button>
+          <button class="secondary" onclick="closeModal()">取消</button>
+          <button onclick="saveBeat(${mIdx}, ${bIdx})">儲存</button>
+        </div>
+      `;
+      modalEl.classList.add("active");
+      document.getElementById("strInp_1").focus();
+      modalContentEl.onkeydown = (e) => {
+        if (e.key === "Enter") saveBeat(mIdx, bIdx);
+        if (e.key === "Escape") closeModal();
+      };
+    }
+
+    window.saveBeat = (mIdx, bIdx) => {
+      const beat = measures[mIdx].beats[bIdx];
+      for (let s = 1; s <= 6; s++) {
+        const val = document.getElementById(`strInp_${s}`).value.trim();
+        beat.strings[s] = val === "" ? null : val;
+      }
+      closeModal();
+      render();
+    };
+
+    window.clearBeat = (mIdx, bIdx) => {
+      measures[mIdx].beats[bIdx].strings = { 1: null, 2: null, 3: null, 4: null, 5: null, 6: null };
+      closeModal();
+      render();
+    };
+
+    function openLyricModal(mIdx, bIdx) {
+      const beat = measures[mIdx].beats[bIdx];
+      modalContentEl.innerHTML = `
+        <h3>第 ${mIdx + 1} 小節・第 ${bIdx + 1} 拍 - 歌詞／標記</h3>
+        <input id="lyricInput" type="text" value="${escapeHtml(beat.lyric || "")}" placeholder="輸入歌詞或拍號標記（留空則留白）" />
+        <div class="modal-footer">
+          <button class="secondary" onclick="closeModal()">取消</button>
+          <button onclick="saveLyric(${mIdx}, ${bIdx})">儲存</button>
+        </div>
+      `;
+      modalEl.classList.add("active");
+      const inp = document.getElementById("lyricInput");
+      inp.focus();
+      inp.onkeydown = (e) => { if (e.key === "Enter") saveLyric(mIdx, bIdx); if (e.key === "Escape") closeModal(); };
+    }
+
+    window.saveLyric = (mIdx, bIdx) => {
+      measures[mIdx].beats[bIdx].lyric = document.getElementById("lyricInput").value.trim();
+      closeModal();
+      render();
+    };
+
+    window.closeModal = () => {
+      modalContentEl.onkeydown = null;
+      modalEl.classList.remove("active");
+    };
+
+    window.addBeat = (mIdx) => { measures[mIdx].beats.push(emptyBeat()); render(); };
+    window.delBeat = (mIdx) => { if (measures[mIdx].beats.length > 1) { measures[mIdx].beats.pop(); render(); } };
+    window.delMeasure = (mIdx) => { if (measures.length > 1) { measures.splice(mIdx, 1); render(); } };
+
+    document.getElementById("addMeasureBtn").onclick = () => {
+      measures.push({ chord: "", chordFrets: null, beats: [emptyBeat(), emptyBeat(), emptyBeat(), emptyBeat()] });
+      render();
+    };
+
+    document.getElementById("loadAmDemoBtn").onclick = () => {
+      currentSongId = null;
+      songTitleEl.value = "Am 分解示範";
+      bopoSelectEl.value = guessBopomofo("Am 分解示範");
+      measures = makeAmDemoMeasures();
+      render();
+    };
+
+    document.getElementById("newSongBtn").onclick = () => {
+      currentSongId = null;
+      songTitleEl.value = "";
+      bopoSelectEl.value = "其他";
+      measures = [{ chord: "", chordFrets: null, beats: [emptyBeat(), emptyBeat(), emptyBeat(), emptyBeat()] }];
+      render();
+    };
+
+    songTitleEl.addEventListener("input", () => {
+      bopoSelectEl.value = guessBopomofo(songTitleEl.value);
+    });
+
+    // --- 串接後端歌譜庫 API ---
+    document.getElementById("saveSongBtn").onclick = async () => {
+      if (!authToken) {
+        return alert("請先在頁面最上方登入帳號，才能儲存到個人歌譜庫！");
+      }
+      const title = songTitleEl.value.trim() || "未命名歌曲";
+      const bopomofo_key = bopoSelectEl.value || guessBopomofo(title);
+      const body = JSON.stringify({ title, bopomofo_key, measures });
+
+      try {
+        let saved;
+        if (currentSongId) {
+          saved = await apiFetch(`/api/songs/${currentSongId}`, { method: "PUT", body });
+        } else {
+          saved = await apiFetch("/api/songs", { method: "POST", body });
+          currentSongId = saved.id;
+        }
+        await fetchSongList();
+        alert(`已儲存到「${authUsername}」的歌譜庫：「${saved.title}」（注音分類：${saved.bopomofo_key}）`);
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    async function fetchSongList() {
+      const listEl = document.getElementById("songList");
+      if (!authToken) {
+        listEl.innerHTML = `<div class="ref-empty">請先登入帳號，即可檢視與管理自己的歌譜清單。</div>`;
+        return;
+      }
+      const q = document.getElementById("searchInput").value.trim();
+      const sort = document.getElementById("sortSelect").value;
+      try {
+        const res = await apiFetch(`/api/songs?sort=${encodeURIComponent(sort)}&q=${encodeURIComponent(q)}`);
+        const songs = res.songs || [];
+        if (!songs.length) {
+          listEl.innerHTML = `<div class="ref-empty">目前沒有符合的歌譜，編輯完成後按「儲存到我的歌譜庫」即可新增。</div>`;
+          return;
+        }
+        listEl.innerHTML = "";
+        songs.forEach((song) => {
+          const card = document.createElement("div");
+          card.className = "song-card";
+          const dt = song.updated_at ? new Date(song.updated_at).toLocaleString("zh-TW", { hour12: false }) : "";
+          card.innerHTML = `
+            <div>
+              <div class="song-card-title">${escapeHtml(song.title)}</div>
+              <div class="song-card-sub">
+                <span class="bopo-tag">${escapeHtml(song.bopomofo_key || "其他")}</span>
+                ${song.measure_count || 0} 小節${dt ? `・${dt}` : ""}
+              </div>
+            </div>
+            <div class="song-card-actions">
+              <button class="secondary small" onclick="loadSongFromServer(${song.id})">載入編輯</button>
+              <button class="danger small" onclick="deleteSongFromServer(${song.id})">刪除</button>
+            </div>
+          `;
+          listEl.appendChild(card);
+        });
+      } catch (err) {
+        listEl.innerHTML = `<div class="ref-empty">讀取失敗：${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    window.loadSongFromServer = async (id) => {
+      try {
+        const song = await apiFetch(`/api/songs/${id}`);
+        currentSongId = song.id;
+        songTitleEl.value = song.title;
+        bopoSelectEl.value = song.bopomofo_key || guessBopomofo(song.title);
+        measures = song.measures || makeAmDemoMeasures();
+        render();
+        window.scrollTo({ top: document.querySelector(".toolbar").offsetTop - 16, behavior: "smooth" });
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    window.deleteSongFromServer = async (id) => {
+      if (!confirm("確定要刪除這首個人歌譜嗎？")) return;
+      try {
+        await apiFetch(`/api/songs/${id}`, { method: "DELETE" });
+        if (currentSongId === id) currentSongId = null;
+        await fetchSongList();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    document.getElementById("searchInput").addEventListener("input", fetchSongList);
+    document.getElementById("sortSelect").addEventListener("change", fetchSongList);
+    document.getElementById("refreshSongsBtn").onclick = fetchSongList;
+
+    // --- 匯出 PNG ---
+    document.getElementById("exportPngBtn").onclick = () => {
+      const title = songTitleEl.value.trim() || "吉他譜";
+      const beatW = 26, padX = 28, maxWidth = 1080;
+      const chordH = 54, staffH = 72, lyricH = 22;
+      const rowBlockH = chordH + staffH + lyricH + 34;
+
+      const measureWidths = measures.map((m) => Math.max(beatW * m.beats.length + 14, 58));
+      const lines = [];
+      let curLine = [], curW = 0;
+
+      measureWidths.forEach((w, idx) => {
+        if (curLine.length > 0 && curW + w > maxWidth - padX * 2) {
+          lines.push(curLine);
+          curLine = [idx];
+          curW = w;
+        } else {
+          curLine.push(idx);
+          curW += w;
+        }
+      });
+      if (curLine.length) lines.push(curLine);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = maxWidth;
+      canvas.height = 72 + lines.length * rowBlockH + 24;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#111827";
+      ctx.font = "bold 20px 'Microsoft JhengHei', sans-serif";
+      ctx.fillText(title, padX, 40);
+
+      let y = 62;
+      lines.forEach((lineIndices) => {
+        let x = padX;
+        lineIndices.forEach((mIdx, posInLine) => {
+          const m = measures[mIdx];
+          const w = measureWidths[mIdx];
+
+          if (m.chord) {
+            ctx.fillStyle = "#111827";
+            ctx.font = "bold 13px 'Microsoft JhengHei', sans-serif";
+            ctx.fillText(m.chord, x + 6, y + 13);
+          }
+          if (Array.isArray(m.chordFrets) && m.chordFrets.length === 6) {
+            drawChordBox(ctx, x + 10, y + 24, m.chordFrets, { colW: 6, rowH: 5.8 });
+          }
+
+          const staffTop = y + chordH;
+          const lineGap = (staffH - 12) / 5;
+          ctx.fillStyle = "#fafafa";
+          ctx.fillRect(x, staffTop, w, staffH);
+
+          ctx.strokeStyle = "#9ca3af";
+          ctx.lineWidth = 1;
+          for (let s = 0; s < 6; s++) {
+            const ly = staffTop + 6 + s * lineGap;
+            ctx.beginPath();
+            ctx.moveTo(x, ly);
+            ctx.lineTo(x + w, ly);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = posInLine === 0 ? "#374151" : "#6b7280";
+          ctx.lineWidth = posInLine === 0 ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(x, staffTop);
+          ctx.lineTo(x, staffTop + staffH);
+          ctx.stroke();
+
+          if (mIdx === measures.length - 1) {
+            ctx.strokeStyle = "#111827";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(x + w, staffTop);
+            ctx.lineTo(x + w, staffTop + staffH);
+            ctx.stroke();
+          }
+
+          m.beats.forEach((b, bIdx) => {
+            const bx = x + 7 + bIdx * beatW + beatW / 2;
+            for (let s = 1; s <= 6; s++) {
+              const val = b.strings[s];
+              if (val !== null && val !== undefined && String(val).trim() !== "") {
+                const ly = staffTop + 6 + (s - 1) * lineGap;
+                ctx.fillStyle = "#fafafa";
+                ctx.fillRect(bx - 6, ly - 6, 12, 12);
+                ctx.fillStyle = "#111827";
+                ctx.font = "bold 11px Consolas, monospace";
+                ctx.textAlign = "center";
+                ctx.fillText(String(val), bx, ly + 4);
+                ctx.textAlign = "left";
+              }
+            }
+            if (b.lyric) {
+              ctx.fillStyle = "#374151";
+              ctx.font = "12px 'Microsoft JhengHei', sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(b.lyric, bx, staffTop + staffH + 16);
+              ctx.textAlign = "left";
+            }
+          });
+
+          x += w;
+        });
+        y += rowBlockH;
+      });
+
+      const a = document.createElement("a");
+      a.download = `${title}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    };
+
+    initBopoSelect();
+    renderRefImages();
+    render();
+    if (authToken && authUsername) {
+      setAuthState(authToken, authUsername);
+    }
+  </script>
+</body>
+</html>
