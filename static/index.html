@@ -1337,6 +1337,29 @@ async function parseImagesToSheet() {
     renderPreview();
   }
 
+  function importMultilineChordText(sIdx, multilineText) {
+  const rawLines = String(multilineText || "")
+    .split(/\r?\n/)
+    .map(l => l.trimEnd())
+    .filter(l => l.length > 0);
+
+  if (!rawLines.length) return;
+
+  chordSheet[sIdx].lines = rawLines.map((lineStr, lIdx) => {
+    const oldTokens = (chordSheet[sIdx].lines[lIdx] && chordSheet[sIdx].lines[lIdx].tokens) || [];
+    const chars = Array.from(lineStr);
+    return {
+      tokens: chars.map((ch, cIdx) => ({
+        char: ch,
+        chord: oldTokens[cIdx] ? oldTokens[cIdx].chord : ""
+      }))
+    };
+  });
+
+  renderChordSectionsEditor();
+  renderPreview();
+}
+
   // ===== 完整六線譜編輯器（僅顯示單選小節） =====
   function getBeatUnits(duration) {
   if (duration === "1") return 4;
@@ -1743,116 +1766,116 @@ function renderMeasuresEditor() {
   }
 
   function renderBeatCol(mIdx, bIdx, b) {
-    const isSplit3 = b.duration === "8_16" || b.duration === "16_8";
-    const isTriplet2 = b.duration === "triplet_2";
-    const subLabels = b.duration === "8_16"
-      ? ["八分(1)", "十六(2)", "十六(3)"]
-      : ["十六(1)", "十六(2)", "八分(3)"];
+  const isSplit3 = b.duration === "8_16" || b.duration === "16_8";
+  const isTriplet2 = b.duration === "triplet_2";
+  const subLabels = b.duration === "8_16"
+    ? ["八分(1)", "十六(2)", "十六(3)"]
+    : ["十六(1)", "十六(2)", "八分(3)"];
 
-    let bodyContent = "";
-    if (isSplit3) {
-      bodyContent = `
-        <div class="sub-beats-wrap">
-          ${[0, 1, 2].map(subIdx => {
-            const sb = b.subBeats[subIdx] || makeEmptySubBeat();
-            return `
-              <div class="sub-beat-box">
-                <div class="sub-beat-tag">${subLabels[subIdx]}</div>
-                <div class="string-inputs">
-                  ${renderStringsGridHTML(sb.strings, sNum => `updateSubBeatString(${mIdx}, ${bIdx}, ${subIdx}, '${sNum}', this.value)`, b.isRest)}
-                </div>
-                <input type="text" placeholder="字" value="${escapeHtml(sb.lyric || '')}"
-                  oninput="updateSubBeatLyric(${mIdx}, ${bIdx}, ${subIdx}, this.value)" />
+  let bodyContent = "";
+  if (isSplit3) {
+    bodyContent = `
+      <div class="sub-beats-wrap">
+        ${[0, 1, 2].map(subIdx => {
+          const sb = b.subBeats[subIdx] || makeEmptySubBeat();
+          return `
+            <div class="sub-beat-box">
+              <div class="sub-beat-tag">${subLabels[subIdx]}</div>
+              <div class="string-inputs">
+                ${renderStringsGridHTML(sb.strings, sNum => `updateSubBeatString(${mIdx}, ${bIdx}, ${subIdx}, '${sNum}', this.value)`, b.isRest)}
               </div>
-            `;
-          }).join("")}
-        </div>
-      `;
-    } else if (isTriplet2) {
-      bodyContent = `
-        <div class="sub-beats-wrap">
-          ${[0, 1, 2].map(subIdx => {
-            const sb = b.subBeats[subIdx] || makeEmptySubBeat();
-            return `
-              <div class="sub-beat-box">
-                <div class="sub-beat-tag">三連(${subIdx + 1})</div>
-                <div class="string-inputs">
-                  ${renderStringsGridHTML(sb.strings, sNum => `updateSubBeatString(${mIdx}, ${bIdx}, ${subIdx}, '${sNum}', this.value)`, b.isRest)}
-                </div>
-                <input type="text" placeholder="字" value="${escapeHtml(sb.lyric || '')}"
-                  oninput="updateSubBeatLyric(${mIdx}, ${bIdx}, ${subIdx}, this.value)" />
-              </div>
-            `;
-          }).join("")}
-        </div>
-      `;
-    } else {
-      bodyContent = `
-        <div class="string-inputs">
-          ${renderStringsGridHTML(b.strings, sNum => `updateBeatString(${mIdx}, ${bIdx}, '${sNum}', this.value)`, b.isRest)}
-        </div>
-        <input type="text" placeholder="歌詞" value="${escapeHtml(b.lyric || '')}"
-          oninput="updateBeatField(${mIdx}, ${bIdx}, 'lyric', this.value)" />
-      `;
-    }
-
-    return `
-    <div class="beat-col ${(isSplit3 || isTriplet2) ? 'split-beat' : ''}">
-      <div class="beat-col-head">
-          <span>拍 ${bIdx + 1}</span>
-          <div style="display:flex; gap:3px;">
-            ${bIdx > 0
-              ? `<button type="button" class="sm secondary" title="從此拍切開成新小節" style="padding:1px 5px; font-size:0.7rem;" onclick="splitMeasureAt(${mIdx}, ${bIdx})">✂ 斷</button>`
-              : ""
-            }
-            <button type="button" class="sm secondary" style="padding:1px 5px;" onclick="removeBeat(${mIdx}, ${bIdx})">×</button>
-          </div>
-        </div>
-        <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'duration', this.value)">
-          <option value="1" ${b.duration === '1' ? 'selected' : ''}>全音符</option>
-          <option value="2" ${b.duration === '2' ? 'selected' : ''}>二分音符</option>
-          <option value="4" ${b.duration === '4' ? 'selected' : ''}>四分音符</option>
-          <option value="8" ${b.duration === '8' ? 'selected' : ''}>八分音符</option>
-          <option value="16" ${b.duration === '16' ? 'selected' : ''}>十六分音符</option>
-          <option value="8_16" ${b.duration === '8_16' ? 'selected' : ''}>前八後十六</option>
-          <option value="16_8" ${b.duration === '16_8' ? 'selected' : ''}>前十六後八</option>
-          <option value="triplet_2" ${b.duration === 'triplet_2' ? 'selected' : ''}>三連音</option>
-        </select>
-        <label style="display:flex; align-items:center; gap:4px; font-size:0.75rem; font-weight:600; color:#334155;">
-          <input type="checkbox" ${b.isRest ? 'checked' : ''} onchange="updateBeatField(${mIdx}, ${bIdx}, 'isRest', this.checked)" />
-          休止符
-        </label>
-        <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'special', this.value)">
-          <option value="none" ${(!b.special || b.special === 'none') ? 'selected' : ''}>無</option>
-          <option value="sync" ${b.special === 'sync' ? 'selected' : ''}>切分</option>
-          <option value="dot" ${b.special === 'dot' ? 'selected' : ''}>附點</option>
-        </select>
-        <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'beam', this.value)">
-          <option value="" ${!b.beam ? 'selected' : ''}>獨立不連槓</option>
-          <option value="start" ${b.beam === 'start' ? 'selected' : ''}>連槓起點</option>
-          <option value="mid" ${b.beam === 'mid' ? 'selected' : ''}>連槓中段</option>
-          <option value="end" ${b.beam === 'end' ? 'selected' : ''}>連槓終點</option>
-        </select>
-        <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'action', this.value)">
-          <option value="pluck" ${b.action === 'pluck' ? 'selected' : ''}>分解撥弦</option>
-          <option value="strum_down" ${b.action === 'strum_down' ? 'selected' : ''}>↓ 下刷掃弦</option>
-          <option value="strum_up" ${b.action === 'strum_up' ? 'selected' : ''}>↑ 上刷掃弦</option>
-          <option value="mute" ${b.action === 'mute' ? 'selected' : ''}>• 切音刷弦</option>
-          <option value="arpeggio" ${b.action === 'arpeggio' ? 'selected' : ''}>〜 琶音</option>
-          <option value="slap" ${b.action === 'slap' ? 'selected' : ''}>[x] 拍弦</option>
-        </select>
-        <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'arc', this.value)">
-          <option value="" ${!b.arc ? 'selected' : ''}>無弧線</option>
-          <option value="H" ${b.arc === 'H' ? 'selected' : ''}>⌒ H 擊弦</option>
-          <option value="P" ${b.arc === 'P' ? 'selected' : ''}>⌒ P 勾弦</option>
-          <option value="S" ${b.arc === 'S' ? 'selected' : ''}>⌒ S 滑音</option>
-          <option value="H.P" ${b.arc === 'H.P' ? 'selected' : ''}>⌒ H.P 擊勾弦</option>
-          <option value="tie" ${b.arc === 'tie' ? 'selected' : ''}>⌒ 延音線</option>
-        </select>
-        ${bodyContent}
+              <textarea rows="2" placeholder="字" style="width:100%; resize:vertical; font-size:0.75rem; line-height:1.2;"
+                oninput="updateSubBeatLyric(${mIdx}, ${bIdx}, ${subIdx}, this.value)">${escapeHtml(sb.lyric || '')}</textarea>
+            </div>
+          `;
+        }).join("")}
       </div>
     `;
+  } else if (isTriplet2) {
+    bodyContent = `
+      <div class="sub-beats-wrap">
+        ${[0, 1, 2].map(subIdx => {
+          const sb = b.subBeats[subIdx] || makeEmptySubBeat();
+          return `
+            <div class="sub-beat-box">
+              <div class="sub-beat-tag">三連(${subIdx + 1})</div>
+              <div class="string-inputs">
+                ${renderStringsGridHTML(sb.strings, sNum => `updateSubBeatString(${mIdx}, ${bIdx}, ${subIdx}, '${sNum}', this.value)`, b.isRest)}
+              </div>
+              <textarea rows="2" placeholder="字" style="width:100%; resize:vertical; font-size:0.75rem; line-height:1.2;"
+                oninput="updateSubBeatLyric(${mIdx}, ${bIdx}, ${subIdx}, this.value)">${escapeHtml(sb.lyric || '')}</textarea>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } else {
+    bodyContent = `
+      <div class="string-inputs">
+        ${renderStringsGridHTML(b.strings, sNum => `updateBeatString(${mIdx}, ${bIdx}, '${sNum}', this.value)`, b.isRest)}
+      </div>
+      <textarea rows="2" placeholder="歌詞（可 Enter 換行）" style="width:100%; resize:vertical; font-size:0.78rem; line-height:1.25;"
+        oninput="updateBeatField(${mIdx}, ${bIdx}, 'lyric', this.value)">${escapeHtml(b.lyric || '')}</textarea>
+    `;
   }
+
+  return `
+  <div class="beat-col ${(isSplit3 || isTriplet2) ? 'split-beat' : ''}">
+    <div class="beat-col-head">
+        <span>拍 ${bIdx + 1}</span>
+        <div style="display:flex; gap:3px;">
+          ${bIdx > 0
+            ? `<button type="button" class="sm secondary" title="從此拍切開成新小節" style="padding:1px 5px; font-size:0.7rem;" onclick="splitMeasureAt(${mIdx}, ${bIdx})">✂ 斷</button>`
+            : ""
+          }
+          <button type="button" class="sm secondary" style="padding:1px 5px;" onclick="removeBeat(${mIdx}, ${bIdx})">×</button>
+        </div>
+      </div>
+      <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'duration', this.value)">
+        <option value="1" ${b.duration === '1' ? 'selected' : ''}>全音符</option>
+        <option value="2" ${b.duration === '2' ? 'selected' : ''}>二分音符</option>
+        <option value="4" ${b.duration === '4' ? 'selected' : ''}>四分音符</option>
+        <option value="8" ${b.duration === '8' ? 'selected' : ''}>八分音符</option>
+        <option value="16" ${b.duration === '16' ? 'selected' : ''}>十六分音符</option>
+        <option value="8_16" ${b.duration === '8_16' ? 'selected' : ''}>前八後十六</option>
+        <option value="16_8" ${b.duration === '16_8' ? 'selected' : ''}>前十六後八</option>
+        <option value="triplet_2" ${b.duration === 'triplet_2' ? 'selected' : ''}>三連音</option>
+      </select>
+      <label style="display:flex; align-items:center; gap:4px; font-size:0.75rem; font-weight:600; color:#334155;">
+        <input type="checkbox" ${b.isRest ? 'checked' : ''} onchange="updateBeatField(${mIdx}, ${bIdx}, 'isRest', this.checked)" />
+        休止符
+      </label>
+      <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'special', this.value)">
+        <option value="none" ${(!b.special || b.special === 'none') ? 'selected' : ''}>無</option>
+        <option value="sync" ${b.special === 'sync' ? 'selected' : ''}>切分</option>
+        <option value="dot" ${b.special === 'dot' ? 'selected' : ''}>附點</option>
+      </select>
+      <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'beam', this.value)">
+        <option value="" ${!b.beam ? 'selected' : ''}>獨立不連槓</option>
+        <option value="start" ${b.beam === 'start' ? 'selected' : ''}>連槓起點</option>
+        <option value="mid" ${b.beam === 'mid' ? 'selected' : ''}>連槓中段</option>
+        <option value="end" ${b.beam === 'end' ? 'selected' : ''}>連槓終點</option>
+      </select>
+      <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'action', this.value)">
+        <option value="pluck" ${b.action === 'pluck' ? 'selected' : ''}>分解撥弦</option>
+        <option value="strum_down" ${b.action === 'strum_down' ? 'selected' : ''}>↓ 下刷掃弦</option>
+        <option value="strum_up" ${b.action === 'strum_up' ? 'selected' : ''}>↑ 上刷掃弦</option>
+        <option value="mute" ${b.action === 'mute' ? 'selected' : ''}>• 切音刷弦</option>
+        <option value="arpeggio" ${b.action === 'arpeggio' ? 'selected' : ''}>〜 琶音</option>
+        <option value="slap" ${b.action === 'slap' ? 'selected' : ''}>[x] 拍弦</option>
+      </select>
+      <select onchange="updateBeatField(${mIdx}, ${bIdx}, 'arc', this.value)">
+        <option value="" ${!b.arc ? 'selected' : ''}>無弧線</option>
+        <option value="H" ${b.arc === 'H' ? 'selected' : ''}>⌒ H 擊弦</option>
+        <option value="P" ${b.arc === 'P' ? 'selected' : ''}>⌒ P 勾弦</option>
+        <option value="S" ${b.arc === 'S' ? 'selected' : ''}>⌒ S 滑音</option>
+        <option value="H.P" ${b.arc === 'H.P' ? 'selected' : ''}>⌒ H.P 擊勾弦</option>
+        <option value="tie" ${b.arc === 'tie' ? 'selected' : ''}>⌒ 延音線</option>
+      </select>
+      ${bodyContent}
+    </div>
+  `;
+}
 
   function updateMeasureChord(mIdx, val) {
     const clean = val.trim();
@@ -2283,28 +2306,44 @@ function renderMeasureChordsSVG(measure, measureWidth, yPos = 18) {
     }
   });
 
-  function computeMeasureMetrics(m, showTabClef) {
-    const leftPad = showTabClef ? 32 : 8;
-    const rightPad = 14;
-    const stringGap = 11;
-    const voltaTopY = 14;
-    const pmTextY = 28;
-    const tabTop = 94;
-    const tabBottom = tabTop + stringGap * 5;
-    const stemBottomY = tabBottom + 24;
-    const tripletLabelY = stemBottomY + 15;
-    const lyricY = stemBottomY + 28;
-    const totalH = lyricY + 14;
+  function getMaxLyricLinesInMeasure(m) {
+  let maxLines = 1;
+  (m.beats || []).forEach(b => {
+    const norm = normalizeBeat(b);
+    const mainCount = String(norm.lyric || "").split(/\r?\n/).length;
+    if (mainCount > maxLines) maxLines = mainCount;
+    (norm.subBeats || []).forEach(sb => {
+      const subCount = String(sb.lyric || "").split(/\r?\n/).length;
+      if (subCount > maxLines) maxLines = subCount;
+    });
+  });
+  return maxLines;
+}
 
-    const totalBeatRatio = (m.beats || []).reduce((acc, b) => acc + getQuarterRatio(b.duration), 0);
-    const bodyW = Math.max(totalBeatRatio * QUARTER_PX + 24, 102);
-    const totalW = leftPad + bodyW + rightPad;
+function computeMeasureMetrics(m, showTabClef) {
+  const leftPad = showTabClef ? 32 : 8;
+  const rightPad = 14;
+  const stringGap = 11;
+  const voltaTopY = 14;
+  const pmTextY = 28;
+  const tabTop = 94;
+  const tabBottom = tabTop + stringGap * 5;
+  const stemBottomY = tabBottom + 24;
+  const tripletLabelY = stemBottomY + 15;
+  const lyricY = stemBottomY + 28;
+  const lyricLineGap = 14;
+  const extraLyricHeight = (getMaxLyricLinesInMeasure(m) - 1) * lyricLineGap;
+  const totalH = lyricY + 14 + extraLyricHeight;
 
-    return {
-      leftPad, rightPad, stringGap, voltaTopY, pmTextY,
-      tabTop, tabBottom, stemBottomY, tripletLabelY, lyricY, totalH, totalW
-    };
-  }
+  const totalBeatRatio = (m.beats || []).reduce((acc, b) => acc + getQuarterRatio(b.duration), 0);
+  const bodyW = Math.max(totalBeatRatio * QUARTER_PX + 24, 102);
+  const totalW = leftPad + bodyW + rightPad;
+
+  return {
+    leftPad, rightPad, stringGap, voltaTopY, pmTextY,
+    tabTop, tabBottom, stemBottomY, tripletLabelY, lyricY, lyricLineGap, totalH, totalW
+  };
+}
 
   function renderRestSymbolSVG(cx, cy, dur) {
     if (dur === "1") {
@@ -2801,8 +2840,13 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
       }
 
       if (sl.lyric) {
-        svg += `<text x="${bx}" y="${lyricY}" text-anchor="middle" font-size="12" fill="#111827">${escapeHtml(sl.lyric)}</text>`;
-      }
+  const lyricLines = String(sl.lyric).split(/\r?\n/);
+  lyricLines.forEach((lineTxt, lIdx) => {
+    if (!lineTxt) return;
+    const ly = lyricY + lIdx * lyricLineGap;
+    svg += `<text x="${bx}" y="${ly}" text-anchor="middle" font-size="12" fill="#111827">${escapeHtml(lineTxt)}</text>`;
+  });
+}
     });
 
     svg += `</svg>`;
