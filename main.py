@@ -1,3 +1,7 @@
+import json
+from fastapi import File, Form, UploadFile
+from google import genai
+from google.genai import types
 import hashlib
 import os
 import secrets
@@ -269,3 +273,124 @@ def delete_song(song_id: int, user: dict = Depends(get_current_user)):
     if not deleted:
         raise HTTPException(status_code=404, detail="找不到該首樂譜")
     return {"ok": True}
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+
+
+@app.post("/api/ocr/chord-sheet")
+async def ocr_chord_sheet(
+    files: List[UploadFile] = File(...),
+    target_mode: str = Form("auto"),
+):
+    if not GEMINI_API_KEY:
+        raise HTTPException(
+            status_code=500,
+            detail="尚未設定環境變數 GEMINI_API_KEY，請先在 Render Environment 設定金鑰",
+        )
+    if not files:
+        raise HTTPException(status_code=400, detail="請至少上傳一張原譜圖片")
+
+    parts = []
+    for f in files:
+        raw_bytes = await f.read()
+        if not raw_bytes:
+            continue
+        mime = f.content_type or "image/png"
+        parts.append(types.Part.from_bytes(data=raw_bytes, mime_type=mime))
+
+    if not parts:
+        raise HTTPException(status_code=400, detail="上傳的圖片內容為空")
+
+    prompt = f"""
+你是一位專業吉他譜與彈唱譜轉錄助手。請仔細辨識附上的 {len(parts)} 張吉他譜／和弦譜圖片，並嚴格輸出 JSON（不要加任何 Markdown 標記）。
+使用者指定的目標模式 target_mode = "{target_mode}"：
+- 若 target_mode 為 "tab"，請盡力解析出六線譜小節放進 suggested_measures。
+- 若 target_mode 為 "chord"，請解析出段落、和弦與逐字歌詞放進 chord_sheet（suggested_measures 給空陣列 []）。
+- 若 target_mode 為 "auto"，請自動判斷圖片是「完整六線譜」或「純和弦歌詞譜」，並填入對應欄位。
+
+JSON 必須完全符合以下結構：
+{{
+  "chord_sheet": [
+    {{
+      "section": "主歌 A",
+      "lines": [
+        {{
+          "tokens": [
+            {{"char": "字", "chord": "C"}},
+            {{"char": "詞", "chord": ""}}
+          ]
+        }}
+      ]
+    }}
+  ],
+  "suggested_measures": [
+    {{
+      "chord": "Am7",
+      "chordFrets": ["x", "0", "2", "0", "1", "0"],
+      "voltaNumber": "",
+      "voltaSpan": 1,
+      "voltaClosed": true,
+      "pmEnabled": false,
+      "pmStartBeat": 1,
+      "pmEndBeat": 4,
+      "beats": [
+        {{
+          "duration": "4",
+          "isRest": false,
+          "special": "none",
+          "beam": "",
+          "action": "pluck",
+          "arc": "",
+          "strings": {{"5": "0", "3": "2"}},
+          "lyric": "詞"
+        }}
+      ]
+    }}
+  ]
+}}
+
+規則補充：
+1. strings 的鍵值必須是 "1" 到 "6"（"1" 為最細第1弦，"6" 為最粗第6弦），值為品位數字（如 "0", "2", "3"）或 "x"。
+2. duration 可用值："1", "2", "4", "8", "16"。
+3. chord_sheet 的 tokens 必須把歌詞拆成單一中文字或單一英文單字，和弦標在對應的起始字上，其餘字 chord 給 ""。
+4. 若圖片中某項資料不存在，該陣列回傳 [] 即可。
+"""
+
+    try:
+        client = genai.Client(api_key=GEMINI_API_KEY)
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=[prompt, *parts],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.1,
+            ),
+        )
+        parsed = json.loads(response.text or "{}")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Gemini 辨識失敗：{exc}")
+
+    chord_sheet = parsed.get("chord_sheet") if isinstance(parsed.get("chord_sheet"), list) else []
+    suggested_measures = (
+        parsed.get("suggested_measures") if isinstance(parsed.get("suggested_measures"), list) else []
+    )
+
+    # 計算抓出的文字／拍數統計，供前端狀態列顯示
+    detected_text_count = sum(
+        len(line.get("tokens", []))
+        for sec in chord_sheet
+        if isinstance(sec, dict)
+        for line in sec.get("lines", [])
+        if isinstance(line, dict)
+    )
+    if detected_text_count == 0:
+        detected_text_count = sum(
+            len(m.get("beats", [])) for m in suggested_measures if isinstance(m, dict)
+        )
+
+    return {
+        "image_count": len(parts),
+        "detected_text_count": detected_text_count,
+        "chord_sheet": chord_sheet,
+        "suggested_measures": suggested_measures,
+    }
