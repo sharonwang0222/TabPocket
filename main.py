@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
+import time
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 if not DATABASE_URL:
@@ -356,17 +357,47 @@ JSON 必須完全符合以下結構：
 4. 若圖片中某項資料不存在，該陣列回傳 [] 即可。
 """
 
+    models_to_try = ["gemini-3.8-flash", "gemini-2.5-flash"]
+    response = None
+    last_exc: Optional[Exception] = None
+
     try:
         client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=[prompt, *parts],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.1,
-            ),
-        )
-        parsed = json.loads(response.text or "{}")
+        for model_name in models_to_try:
+            for attempt in range(3):
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=[prompt, *parts],
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            temperature=0.1,
+                        ),
+                    )
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    err_str = str(exc)
+                    if "503" in err_str and attempt < 2:
+                        time.sleep(1.5 * (attempt + 1))
+                        continue
+                    break
+            if response is not None:
+                break
+
+        if response is None:
+            raise last_exc or RuntimeError("所有模型皆未能成功回應")
+
+        raw_text = (response.text or "").strip()
+        if raw_text.startswith("```"):
+            lines = raw_text.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].strip() == "```":
+                lines = lines[:-1]
+            raw_text = "\n".join(lines).strip()
+
+        parsed = json.loads(raw_text or "{}")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Gemini 辨識失敗：{exc}")
 
@@ -375,7 +406,6 @@ JSON 必須完全符合以下結構：
         parsed.get("suggested_measures") if isinstance(parsed.get("suggested_measures"), list) else []
     )
 
-    # 計算抓出的文字／拍數統計，供前端狀態列顯示
     detected_text_count = sum(
         len(line.get("tokens", []))
         for sec in chord_sheet
