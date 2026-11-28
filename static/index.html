@@ -2627,9 +2627,9 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
 
   function buildSingleMeasureSVG(m, measureIdx, showTabClef, totalW, voltaSegments = [], isFirstInRow = false) {
     const {
-      leftPad, stringGap, voltaTopY, pmTextY,
-      tabTop, tabBottom, stemBottomY, tripletLabelY, lyricY, totalH
-    } = computeMeasureMetrics(m, showTabClef);
+  leftPad, stringGap, voltaTopY, pmTextY,
+  tabTop, tabBottom, stemBottomY, tripletLabelY, lyricY, lyricLineGap, totalH
+} = computeMeasureMetrics(m, showTabClef);
 
     let svg = `<svg class="measure-svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="display:block; flex-shrink:0;">`;
 
