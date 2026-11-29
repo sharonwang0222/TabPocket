@@ -675,7 +675,7 @@
           <option value="append">接續附加在後方</option>
         </select>
         <button type="button" class="sm warn" onclick="parseImagesToSheet()">🔍 辨識圖片生成譜</button>
-        <button type="button" id="toggleGhostBtn" class="ghost-toggle-btn" style="display:none;">👁️ 疊圖比對原譜</button>
+        <button type="button" id="toggleGhostBtn" class="ghost-toggle-btn" onclick="toggleGhostOverlayDirect()">👁️ 原譜疊圖比對</button>
         <button type="button" class="sm secondary" onclick="clearRefImages()">清空圖片</button>
       </div>
       <div class="ocr-status-box" id="ocrStatusBox"></div>
@@ -2978,12 +2978,14 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
       reader.onload = ev => {
         refImages.push(ev.target.result);
         renderRefGallery();
+        if (refImages.length === 1 && window.setGhostOverlayImage) {
+          window.setGhostOverlayImage(refImages[0]);
+        }
       };
       reader.readAsDataURL(file);
     });
     e.target.value = "";
   }
-
   document.addEventListener("paste", e => {
     const items = (e.clipboardData && e.clipboardData.items) || [];
     for (const item of items) {
@@ -3005,13 +3007,30 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
     renderRefGallery();
   }
 
+  function selectRefForGhostOverlay(idx) {
+    const src = refImages[idx];
+    if (!src) return;
+    if (window.setGhostOverlayImage) {
+      window.setGhostOverlayImage(src);
+    } else {
+      const overlay = document.getElementById("ghostOverlay");
+      const previewImg = document.getElementById("ghostPreviewImg");
+      if (previewImg) previewImg.src = src;
+      if (overlay) overlay.classList.add("active");
+    }
+  }
+
   function renderRefGallery() {
     const g = document.getElementById("refGallery");
     g.innerHTML = refImages.map((src, idx) => `
-      <div class="ref-thumb" onclick="openImgModal('${src}')">
+      <div class="ref-thumb" onclick="openImgModal(refImages[${idx}])">
         <img src="${src}" alt="參考譜 ${idx + 1}" />
         <span class="img-idx">#${idx + 1}</span>
-        <button type="button" class="del-ref" onclick="event.stopPropagation(); refImages.splice(${idx},1); renderRefGallery();">×</button>
+        <button type="button" class="sm secondary"
+          style="position:absolute; bottom:3px; right:3px; padding:1px 6px; font-size:0.7rem;"
+          onclick="event.stopPropagation(); selectRefForGhostOverlay(${idx});">疊圖</button>
+        <button type="button" class="del-ref"
+          onclick="event.stopPropagation(); refImages.splice(${idx},1); renderRefGallery();">×</button>
       </div>
     `).join("");
   }
@@ -3127,6 +3146,21 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
     isDragging = false;
   });
 })();
+
+  function toggleGhostOverlayDirect() {
+  const overlay = document.getElementById("ghostOverlay");
+  const previewImg = document.getElementById("ghostPreviewImg");
+  if (!overlay) return;
+
+  if (!previewImg.src && refImages.length > 0) {
+    previewImg.src = refImages[0];
+  }
+  if (!previewImg.src) {
+    alert("請先在上方按「+ 上傳多圖」或按 Ctrl+V 貼上譜圖，再開啟疊圖比對！");
+    return;
+  }
+  overlay.classList.toggle("active");
+}
 
   // ===== 匯出高解析 PNG 譜圖（依實際排版逐行拼接） =====
   async function exportSheetPNG() {
