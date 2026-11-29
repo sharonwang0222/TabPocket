@@ -219,6 +219,85 @@
       text-align: center;
     }
 
+    /* 半透明浮動原譜疊圖視窗 */
+.ghost-overlay {
+  position: fixed;
+  top: 90px;
+  right: 24px;
+  width: 360px;
+  background: rgba(24, 24, 27, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 9999;
+  color: #f4f4f5;
+  font-size: 13px;
+  user-select: none;
+  display: none; /* 預設隱藏，選取圖片或點擊按鈕後顯示 */
+}
+
+.ghost-overlay.active {
+  display: block;
+}
+
+.ghost-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px 10px 0 0;
+  cursor: move;
+  font-weight: 600;
+}
+
+.ghost-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ghost-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.ghost-controls input[type="range"] {
+  width: 85px;
+  cursor: pointer;
+}
+
+.ghost-img-wrap {
+  padding: 8px;
+  overflow: auto;
+  max-height: 65vh;
+  background: transparent;
+}
+
+.ghost-img-wrap img {
+  display: block;
+  width: 100%;
+  height: auto;
+  opacity: 0.65;
+  pointer-events: none; /* 避免拖圖片本身干擾操作 */
+}
+
+.ghost-toggle-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #52525b;
+  background: #27272a;
+  color: #fff;
+  cursor: pointer;
+}
+
     /* 歌曲基本資訊列 */
     .song-header-bar {
       display: flex;
@@ -596,6 +675,7 @@
           <option value="append">接續附加在後方</option>
         </select>
         <button type="button" class="sm warn" onclick="parseImagesToSheet()">🔍 辨識圖片生成譜</button>
+        <button type="button" id="toggleGhostBtn" class="ghost-toggle-btn" style="display:none;">👁️ 疊圖比對原譜</button>
         <button type="button" class="sm secondary" onclick="clearRefImages()">清空圖片</button>
       </div>
       <div class="ocr-status-box" id="ocrStatusBox"></div>
@@ -2904,6 +2984,100 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
     document.getElementById("imgModal").classList.add("open");
   }
 
+  (function initGhostOverlay() {
+  const overlay = document.getElementById("ghostOverlay");
+  const header = document.getElementById("ghostHeader");
+  const closeBtn = document.getElementById("closeGhostBtn");
+  const toggleBtn = document.getElementById("toggleGhostBtn");
+  const previewImg = document.getElementById("ghostPreviewImg");
+  const opacitySlider = document.getElementById("ghostOpacity");
+  const widthSlider = document.getElementById("ghostWidth");
+  const passThroughCheckbox = document.getElementById("ghostPassThrough");
+
+  // 供外部（上傳或裁切完成時）呼叫載入圖片
+  window.setGhostOverlayImage = function (fileOrUrl) {
+    if (!fileOrUrl) return;
+    const url = typeof fileOrUrl === "string" ? fileOrUrl : URL.createObjectURL(fileOrUrl);
+    previewImg.src = url;
+    toggleBtn.style.display = "inline-block";
+    overlay.classList.add("active");
+  };
+
+  // 自動監聽頁面上第一個圖片 file input（若有多張取第一張）
+  const fileInputs = document.querySelectorAll('input[type="file"]');
+  fileInputs.forEach((input) => {
+    input.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file && file.type.startsWith("image/")) {
+        window.setGhostOverlayImage(file);
+      }
+    });
+  });
+
+  // 顯示 / 關閉切換
+  toggleBtn?.addEventListener("click", () => {
+    overlay.classList.toggle("active");
+  });
+  closeBtn?.addEventListener("click", () => {
+    overlay.classList.remove("active");
+  });
+
+  // 調整透明度
+  opacitySlider?.addEventListener("input", (e) => {
+    previewImg.style.opacity = e.target.value;
+  });
+
+  // 調整視窗寬度（方便對齊下方六線譜比例）
+  widthSlider?.addEventListener("input", (e) => {
+    overlay.style.width = `${e.target.value}px`;
+  });
+
+  // 穿透點擊模式（勾選後可隔著半透明原譜直接編輯下方六線譜）
+  passThroughCheckbox?.addEventListener("change", (e) => {
+    const imgWrap = overlay.querySelector(".ghost-img-wrap");
+    if (e.target.checked) {
+      overlay.style.background = "transparent";
+      overlay.style.boxShadow = "none";
+      overlay.style.borderColor = "rgba(255,255,255,0.25)";
+      imgWrap.style.pointerEvents = "none";
+      overlay.style.pointerEvents = "none";
+      header.style.pointerEvents = "auto";
+      overlay.querySelector(".ghost-controls").style.pointerEvents = "auto";
+    } else {
+      overlay.style.background = "rgba(24, 24, 27, 0.92)";
+      overlay.style.boxShadow = "0 12px 32px rgba(0, 0, 0, 0.45)";
+      imgWrap.style.pointerEvents = "auto";
+      overlay.style.pointerEvents = "auto";
+    }
+  });
+
+  // 標題列拖曳移動
+  let isDragging = false;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  header?.addEventListener("mousedown", (e) => {
+    if (e.target.tagName === "BUTTON") return;
+    isDragging = true;
+    const rect = overlay.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+    overlay.style.right = "auto";
+  });
+
+  document.addEventListener("mousemove", (e) => {
+    if (!isDragging) return;
+    const nextLeft = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - offsetX));
+    const nextTop = Math.max(0, Math.min(window.innerHeight - 60, e.clientY - offsetY));
+    overlay.style.left = `${nextLeft}px`;
+    overlay.style.top = `${nextTop}px`;
+  });
+
+  document.addEventListener("mouseup", () => {
+    isDragging = false;
+  });
+})();
+
   // ===== 匯出高解析 PNG 譜圖（依實際排版逐行拼接） =====
   async function exportSheetPNG() {
     const area = document.getElementById("previewCaptureArea");
@@ -3006,5 +3180,28 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
   updateAuthUI();
   renderAllEditors();
 </script>
+<div id="ghostOverlay" class="ghost-overlay">
+  <div id="ghostHeader" class="ghost-header">
+    <span>🎵 原譜疊圖比對（按住標題拖曳）</span>
+    <button type="button" id="closeGhostBtn" style="background:none;border:none;color:#a1a1aa;cursor:pointer;font-size:15px;">✕</button>
+  </div>
+  <div class="ghost-controls">
+    <label>
+      透明度
+      <input type="range" id="ghostOpacity" min="0.1" max="1" step="0.05" value="0.65">
+    </label>
+    <label>
+      寬度
+      <input type="range" id="ghostWidth" min="220" max="900" step="10" value="360">
+    </label>
+    <label style="cursor:pointer;">
+      <input type="checkbox" id="ghostPassThrough">
+      穿透點擊
+    </label>
+  </div>
+  <div class="ghost-img-wrap">
+    <img id="ghostPreviewImg" alt="原譜疊圖預覽">
+  </div>
+</div>
 </body>
 </html>
