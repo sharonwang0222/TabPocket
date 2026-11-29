@@ -784,6 +784,29 @@
   <img id="modalImg" src="" alt="放大檢視" />
 </div>
 
+<div id="ghostOverlay" class="ghost-overlay">
+  <div id="ghostHeader" class="ghost-header">
+    <span>🎵 原譜疊圖比對（按住標題拖曳）</span>
+    <button type="button" id="closeGhostBtn" style="background:none;border:none;color:#a1a1aa;cursor:pointer;font-size:15px;">✕</button>
+  </div>
+  <div class="ghost-controls">
+    <label>
+      透明度
+      <input type="range" id="ghostOpacity" min="0.1" max="1" step="0.05" value="0.65">
+    </label>
+    <label>
+      寬度
+      <input type="range" id="ghostWidth" min="220" max="900" step="10" value="360">
+    </label>
+    <label style="cursor:pointer;">
+      <input type="checkbox" id="ghostPassThrough">
+      穿透點擊
+    </label>
+  </div>
+  <div class="ghost-img-wrap">
+    <img id="ghostPreviewImg" alt="原譜疊圖預覽">
+  </div>
+  
 <script>
   const BOPO_LIST = [
     "全部", "ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ", "ㄍ", "ㄎ", "ㄏ",
@@ -3179,29 +3202,8 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
   initBopoFilter();
   updateAuthUI();
   renderAllEditors();
+
 </script>
-<div id="ghostOverlay" class="ghost-overlay">
-  <div id="ghostHeader" class="ghost-header">
-    <span>🎵 原譜疊圖比對（按住標題拖曳）</span>
-    <button type="button" id="closeGhostBtn" style="background:none;border:none;color:#a1a1aa;cursor:pointer;font-size:15px;">✕</button>
-  </div>
-  <div class="ghost-controls">
-    <label>
-      透明度
-      <input type="range" id="ghostOpacity" min="0.1" max="1" step="0.05" value="0.65">
-    </label>
-    <label>
-      寬度
-      <input type="range" id="ghostWidth" min="220" max="900" step="10" value="360">
-    </label>
-    <label style="cursor:pointer;">
-      <input type="checkbox" id="ghostPassThrough">
-      穿透點擊
-    </label>
-  </div>
-  <div class="ghost-img-wrap">
-    <img id="ghostPreviewImg" alt="原譜疊圖預覽">
-  </div>
 </div>
 </body>
 </html>
