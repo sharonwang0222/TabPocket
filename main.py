@@ -357,7 +357,7 @@ JSON 必須完全符合以下結構：
 4. 若圖片中某項資料不存在，該陣列回傳 [] 即可。
 """
 
-    models_to_try = ["gemini-3.8-flash"],
+    models_to_try = ["gemini-3.8-flash"]
     response = None
     last_exc: Optional[Exception] = None
 
