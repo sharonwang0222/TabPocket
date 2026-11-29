@@ -2744,9 +2744,9 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
 
   function buildSingleMeasureSVG(m, measureIdx, showTabClef, totalW, voltaSegments = [], isFirstInRow = false) {
     const {
-  leftPad, stringGap, voltaTopY, pmTextY,
-  tabTop, tabBottom, stemBottomY, tripletLabelY, lyricY, lyricLineGap, totalH
-} = computeMeasureMetrics(m, showTabClef);
+      leftPad, stringGap, voltaTopY, pmTextY,
+      tabTop, tabBottom, stemBottomY, tripletLabelY, lyricY, lyricLineGap, totalH
+    } = computeMeasureMetrics(m, showTabClef);
 
     let svg = `<svg class="measure-svg" width="${totalW}" height="${totalH}" viewBox="0 0 ${totalW} ${totalH}" xmlns="http://www.w3.org/2000/svg" style="display:block; flex-shrink:0;">`;
 
@@ -2793,16 +2793,20 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
     const slots = [];
     const beatRanges = [];
     let beatStartX = leftPad + 16;
+    let beatStartQuarter = 0;
 
     (m.beats || []).forEach(b => {
-      const beatLenPx = getQuarterRatio(b.duration) * QUARTER_PX;
+      const beatRatio = getQuarterRatio(b.duration);
+      const beatLenPx = beatRatio * QUARTER_PX;
       const beatSlots = expandBeatToRenderSlots(b);
       beatSlots.forEach(sl => {
         const sx = beatStartX + sl.xOffsetRatio * QUARTER_PX;
-        slots.push({ x: sx, slot: sl });
+        const sq = beatStartQuarter + sl.xOffsetRatio;
+        slots.push({ x: sx, quarterPos: sq, slot: sl });
       });
       beatRanges.push({ startX: beatStartX, endX: beatStartX + beatLenPx });
       beatStartX += beatLenPx;
+      beatStartQuarter += beatRatio;
     });
 
     // 2. 小節上方悶音符號 P.M. ----|
@@ -2855,13 +2859,39 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
       const prev = slots[i - 1];
       const d = cur.slot.baseDur;
 
+      const canAutoBeamEighth =
+        cur.slot.groupType === "single" &&
+        !cur.slot.isRest &&
+        d === "8" &&
+        !cur.slot.beam &&
+        next &&
+        next.slot.groupType === "single" &&
+        !next.slot.isRest &&
+        next.slot.baseDur === "8" &&
+        !next.slot.beam &&
+        Math.floor(cur.quarterPos + 1e-6) === Math.floor(next.quarterPos + 1e-6);
+
+      const isPrevAutoBeamedEighth =
+        prev &&
+        prev.slot.groupType === "single" &&
+        !prev.slot.isRest &&
+        prev.slot.baseDur === "8" &&
+        !prev.slot.beam &&
+        cur.slot.groupType === "single" &&
+        !cur.slot.isRest &&
+        d === "8" &&
+        !cur.slot.beam &&
+        Math.floor(prev.quarterPos + 1e-6) === Math.floor(cur.quarterPos + 1e-6);
+
       if (cur.slot.groupType === "single" && !cur.slot.isRest && (d === "8" || d === "16")) {
         if (next && (cur.slot.beam === "start" || cur.slot.beam === "mid")) {
           svg += `<line x1="${cur.x}" y1="${stemBottomY}" x2="${next.x}" y2="${stemBottomY}" stroke="#111827" stroke-width="2.2"/>`;
           if (d === "16") {
             svg += `<line x1="${cur.x}" y1="${stemBottomY - 4.5}" x2="${next.x}" y2="${stemBottomY - 4.5}" stroke="#111827" stroke-width="2.2"/>`;
           }
-        } else if (!cur.slot.beam) {
+        } else if (canAutoBeamEighth) {
+          svg += `<line x1="${cur.x}" y1="${stemBottomY}" x2="${next.x}" y2="${stemBottomY}" stroke="#111827" stroke-width="2.2"/>`;
+        } else if (!cur.slot.beam && !isPrevAutoBeamedEighth) {
           svg += `<line x1="${cur.x}" y1="${stemBottomY}" x2="${cur.x + 8}" y2="${stemBottomY}" stroke="#111827" stroke-width="2"/>`;
           if (d === "16") {
             svg += `<line x1="${cur.x}" y1="${stemBottomY - 4.5}" x2="${cur.x + 8}" y2="${stemBottomY - 4.5}" stroke="#111827" stroke-width="2"/>`;
@@ -2957,18 +2987,18 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
       }
 
       if (sl.lyric) {
-  const lyricLines = String(sl.lyric).split(/\r?\n/);
-  lyricLines.forEach((lineTxt, lIdx) => {
-    if (!lineTxt) return;
-    const ly = lyricY + lIdx * lyricLineGap;
-    svg += `<text x="${bx}" y="${ly}" text-anchor="middle" font-size="12" fill="#111827">${escapeHtml(lineTxt)}</text>`;
-  });
-}
+        const lyricLines = String(sl.lyric).split(/\r?\n/);
+        lyricLines.forEach((lineTxt, lIdx) => {
+          if (!lineTxt) return;
+          const ly = lyricY + lIdx * lyricLineGap;
+          svg += `<text x="${bx}" y="${ly}" text-anchor="middle" font-size="12" fill="#111827">${escapeHtml(lineTxt)}</text>`;
+        });
+      }
     });
 
     svg += `</svg>`;
     return svg;
-  }
+}
 
   // ===== 參考圖上傳、貼上與清空（只留前端工作區） =====
   function handleRefImages(e) {
