@@ -17,6 +17,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 import time
+import asyncio
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 if not DATABASE_URL:
@@ -275,7 +276,12 @@ def delete_song(song_id: int, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=404, detail="找不到該首樂譜")
     return {"ok": True}
 
+import asyncio
+
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_CLIENT = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+MAX_OCR_FILES = 2
+MAX_SINGLE_IMAGE_BYTES = 4 * 1024 * 1024  # 4 MB
 
 
 @app.post("/api/ocr/chord-sheet")
@@ -283,20 +289,26 @@ async def ocr_chord_sheet(
     files: List[UploadFile] = File(...),
     target_mode: str = Form("auto"),
 ):
-    if not GEMINI_API_KEY:
+    if not GEMINI_API_KEY or GEMINI_CLIENT is None:
         raise HTTPException(
             status_code=500,
             detail="尚未設定環境變數 GEMINI_API_KEY，請先在 Render Environment 設定金鑰",
         )
     if not files:
         raise HTTPException(status_code=400, detail="請至少上傳一張原譜圖片")
+    if len(files) > MAX_OCR_FILES:
+        raise HTTPException(status_code=400, detail=f"單次最多辨識 {MAX_OCR_FILES} 張圖片，請分批上傳")
 
     parts = []
     for f in files:
         raw_bytes = await f.read()
         if not raw_bytes:
             continue
+        if len(raw_bytes) > MAX_SINGLE_IMAGE_BYTES:
+            raise HTTPException(status_code=400, detail=f"圖片 {f.filename or ''} 超過 4MB 上限，請壓縮後再試")
         mime = f.content_type or "image/png"
+        if mime not in ("image/png", "image/jpeg", "image/webp"):
+            mime = "image/png"
         parts.append(types.Part.from_bytes(data=raw_bytes, mime_type=mime))
 
     if not parts:
@@ -357,16 +369,15 @@ JSON 必須完全符合以下結構：
 4. 若圖片中某項資料不存在，該陣列回傳 [] 即可。
 """
 
-    models_to_try = ["gemini-3.8-flash"]
+    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
     response = None
     last_exc: Optional[Exception] = None
 
     try:
-        client = genai.Client(api_key=GEMINI_API_KEY)
         for model_name in models_to_try:
-            for attempt in range(3):
+            for attempt in range(2):
                 try:
-                    response = client.models.generate_content(
+                    response = GEMINI_CLIENT.models.generate_content(
                         model=model_name,
                         contents=[prompt, *parts],
                         config=types.GenerateContentConfig(
@@ -377,9 +388,10 @@ JSON 必須完全符合以下結構：
                     break
                 except Exception as exc:
                     last_exc = exc
+                    print(f"[OCR_TRY_FAIL] model={model_name} attempt={attempt+1} err={repr(exc)}", flush=True)
                     err_str = str(exc)
-                    if "503" in err_str and attempt < 2:
-                        time.sleep(1.5 * (attempt + 1))
+                    if ("503" in err_str or "429" in err_str) and attempt < 1:
+                        await asyncio.sleep(1.2 * (attempt + 1))
                         continue
                     break
             if response is not None:
@@ -398,7 +410,10 @@ JSON 必須完全符合以下結構：
             raw_text = "\n".join(lines).strip()
 
         parsed = json.loads(raw_text or "{}")
+    except HTTPException:
+        raise
     except Exception as exc:
+        print(f"[OCR_FINAL_ERROR] {repr(exc)}", flush=True)
         raise HTTPException(status_code=500, detail=f"Gemini 辨識失敗：{exc}")
 
     chord_sheet = parsed.get("chord_sheet") if isinstance(parsed.get("chord_sheet"), list) else []
