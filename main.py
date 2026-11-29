@@ -357,7 +357,9 @@ JSON 必須完全符合以下結構：
 4. 若圖片中某項資料不存在，該陣列回傳 [] 即可。
 """
 
-    models_to_try = ["gemini-3.8-flash"]
+    primary_model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
+    fallback_models = ["gemini-3.5-flash", "gemini-2.5-pro"]
+    models_to_try = list(dict.fromkeys([primary_model, *fallback_models]))
     response = None
     last_exc: Optional[Exception] = None
 
