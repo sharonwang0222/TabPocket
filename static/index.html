@@ -1208,9 +1208,16 @@ async function parseImagesToSheet() {
     return alert("請先上傳至少一張原譜圖，或直接按 Ctrl+V 貼上圖片！");
   }
 
+  const parseBtn = document.querySelector('button[onclick="parseImagesToSheet()"]');
+  const originalBtnText = parseBtn ? parseBtn.textContent : "🔍 辨識圖片生成譜";
+  if (parseBtn) {
+    parseBtn.disabled = true;
+    parseBtn.textContent = "⏳ 辨識中...";
+  }
+
   const targetModeOpt = document.getElementById("ocrTargetMode").value;
   const appendModeOpt = document.getElementById("ocrAppendMode").value;
-  setOcrStatus(`正在透過後端 OCR 辨識 ${refImages.length} 張原譜圖片，請稍候...`);
+  setOcrStatus(`正在辨識 ${refImages.length} 張原譜圖片，請稍候...`);
 
   try {
     const formData = new FormData();
@@ -1247,7 +1254,7 @@ async function parseImagesToSheet() {
       }
       switchEditorMode("tab");
       setOcrStatus(
-        `✅ 已辨識 ${data.image_count} 張圖片，偵測到 ${generatedMeasures.length} 個六線譜小節（預設每小節 4 拍、四分音符），可使用「✂ 斷」與「🔗 合併下一小節」微調！`
+        `✅ 已辨識 ${data.image_count} 張圖片，偵測到 ${generatedMeasures.length} 個六線譜小節。`
       );
     } else {
       if (appendModeOpt === "append") {
@@ -1257,11 +1264,18 @@ async function parseImagesToSheet() {
       }
       switchEditorMode("chord");
       setOcrStatus(
-        `✅ 已辨識 ${data.image_count} 張圖片（共抓出 ${data.detected_text_count} 段文字），已填入純和弦編輯區，可直接在每個字上方微調！`
+        `✅ 已辨識 ${data.image_count} 張圖片（共抓出 ${data.detected_text_count} 段文字），已填入純和弦編輯區。`
       );
     }
   } catch (err) {
-    setOcrStatus(`❌ 辨識發生錯誤：${escapeHtml(err.message)}`);
+    setOcrStatus(
+      `❌ 辨識發生錯誤：${escapeHtml(err.message)}<br><button type="button" class="sm warn" style="margin-top:6px;" onclick="parseImagesToSheet()">🔁 重新辨識</button>`
+    );
+  } finally {
+    if (parseBtn) {
+      parseBtn.disabled = false;
+      parseBtn.textContent = originalBtnText;
+    }
   }
 }
 
@@ -3017,6 +3031,14 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
   const widthSlider = document.getElementById("ghostWidth");
   const passThroughCheckbox = document.getElementById("ghostPassThrough");
 
+  // 在寬度滑桿旁建立即時像素顯示標籤
+  const widthValLabel = document.createElement("span");
+  widthValLabel.id = "ghostWidthVal";
+  widthValLabel.style.fontSize = "11px";
+  widthValLabel.style.color = "#d4d4d8";
+  widthValLabel.textContent = `${widthSlider ? widthSlider.value : 360}px`;
+  widthSlider?.parentElement?.appendChild(widthValLabel);
+
   // 供外部（上傳或裁切完成時）呼叫載入圖片
   window.setGhostOverlayImage = function (fileOrUrl) {
     if (!fileOrUrl) return;
@@ -3050,9 +3072,14 @@ function renderChordDiagramsByStartBeatSVG(m, beatsStartX, yTop = 26) {
     previewImg.style.opacity = e.target.value;
   });
 
-  // 調整視窗寬度（方便對齊下方六線譜比例）
+  // 調整視窗與內部圖片寬度（同步顯示 px 數值）
   widthSlider?.addEventListener("input", (e) => {
-    overlay.style.width = `${e.target.value}px`;
+    const px = Number(e.target.value) || 360;
+    overlay.style.width = `${px}px`;
+    overlay.style.maxWidth = "95vw";
+    previewImg.style.width = "100%";
+    previewImg.style.maxWidth = "none";
+    widthValLabel.textContent = `${px}px`;
   });
 
   // 穿透點擊模式（勾選後可隔著半透明原譜直接編輯下方六線譜）
